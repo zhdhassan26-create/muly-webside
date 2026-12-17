@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>TextLock — Text Encryptor</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--line:#26364d;--muted:#9fb0c7;--text:#edf4ff;--accent:#6ee7b7;--blue:#7dd3fc}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172943 0,#0b1220 55%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;min-height:100vh;padding:28px 16px}
+main{max-width:850px;margin:auto}.brand{display:flex;align-items:center;gap:12px;margin:8px 0 26px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#6ee7b7,#38bdf8);display:grid;place-items:center;color:#06251e;font-size:23px;font-weight:900}.brand h1{font-size:22px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.card{background:rgba(18,29,46,.94);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 18px 55px #0005}.tabs{display:flex;gap:8px;margin-bottom:20px}.tab{flex:1;padding:12px;border:1px solid var(--line);border-radius:12px;background:#0d1726;color:var(--muted);font-weight:700;cursor:pointer}.tab.active{background:#173b3b;color:var(--accent);border-color:#2c7666}
+label{display:block;font-size:14px;font-weight:650;margin:16px 0 8px}textarea,input{width:100%;border:1px solid var(--line);background:#0a1422;color:var(--text);border-radius:12px;padding:13px;font:inherit;outline:none}textarea{min-height:170px;resize:vertical;line-height:1.6}input:focus,textarea:focus{border-color:var(--blue)}.hint{color:var(--muted);font-size:12px;margin-top:6px}.row{display:flex;gap:10px;align-items:center}.row input{flex:1}.check{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-top:9px}.check input{width:auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.btn{border:0;border-radius:12px;padding:12px 18px;font-weight:750;cursor:pointer}.primary{background:var(--accent);color:#06251e;flex:1}.secondary{background:#22334a;color:var(--text)}.btn:disabled{opacity:.55;cursor:wait}
+.status{margin-top:14px;min-height:22px;font-size:13px;color:var(--muted)}.status.ok{color:var(--accent)}.status.err{color:#fda4af}.result-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.result-head label{margin-bottom:8px}.small{font-size:12px;color:var(--muted)}.foot{margin:16px 4px;color:var(--muted);font-size:12px;line-height:1.65}.hidden{display:none!important}
+@media(max-width:560px){body{padding:18px 12px}.card{padding:16px}.actions .btn{flex:1}.brand h1{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="brand"><div class="logo">🔐</div><div><h1>TextLock</h1><p>সহজ ও নিরাপদ Text Encrypt / Decrypt</p></div></header>
+  <section class="card">
+    <div class="tabs">
+      <button class="tab active" id="encTab" type="button">🔒 Encrypt</button>
+      <button class="tab" id="decTab" type="button">🔓 Decrypt</button>
+    </div>
+    <label for="source" id="sourceLabel">যে লেখা Encrypt করতে চান</label>
+    <textarea id="source" placeholder="এখানে আপনার লেখা লিখুন বা পেস্ট করুন..."></textarea>
+    <label for="password">পাসওয়ার্ড</label>
+    <div class="row"><input id="password" type="password" placeholder="একটি শক্তিশালী পাসওয়ার্ড দিন" autocomplete="new-password"><button class="btn secondary" id="togglePass" type="button">দেখুন</button></div>
+    <div class="hint">Encrypt ও Decrypt—দুই ক্ষেত্রেই একই পাসওয়ার্ড ব্যবহার করতে হবে।</div>
+    <label class="check"><input type="checkbox" id="showPass"> পাসওয়ার্ড দেখান</label>
+    <div class="actions">
+      <button class="btn primary" id="go">🔒 Encrypt করুন</button>
+      <button class="btn secondary" id="clear" type="button">সব মুছুন</button>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="result-head"><label for="result">ফলাফল</label><span class="small" id="resultType">Encrypted text</span></div>
+    <textarea id="result" placeholder="ফলাফল এখানে দেখা যাবে..." readonly></textarea>
+    <div class="actions"><button class="btn secondary" id="copy" type="button">📋 কপি করুন</button><button class="btn secondary" id="download" type="button">⬇ ডাউনলোড</button></div>
+  </section>
+  <p class="foot">🔐 নিরাপত্তা: এই সাইটে AES‑256‑GCM ও PBKDF2 ব্যবহার করা হয়। আপনার লেখা বা পাসওয়ার্ড কোনো সার্ভারে পাঠানো হয় না—সব কাজ আপনার ব্রাউজারেই হয়। পাসওয়ার্ড ভুলে গেলে লেখা আর উদ্ধার করা যাবে না। খুব গুরুত্বপূর্ণ তথ্যের ক্ষেত্রে আলাদা ব্যাকআপ রাখুন।</p>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ let mode='encrypt';
+ const enc=new TextEncoder(), dec=new TextDecoder();
+ const setStatus=(msg,type='')=>{$('status').textContent=msg;$('status').className='status '+type};
+ const b64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
+ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ function switchMode(next){
+   mode=next;
+   $('encTab').classList.toggle('active',mode==='encrypt');
+   $('decTab').classList.toggle('active',mode==='decrypt');
+   $('sourceLabel').textContent=mode==='encrypt'?'যে লেখা Encrypt করতে চান':'যে লেখা Decrypt করতে চান';
+   $('source').placeholder=mode==='encrypt'?'এখানে আপনার লেখা লিখুন বা পেস্ট করুন...':'এখানে Encrypted text পেস্ট করুন...';
+   $('go').textContent=mode==='encrypt'?'🔒 Encrypt করুন':'🔓 Decrypt করুন';
+   $('resultType').textContent=mode==='encrypt'?'Encrypted text':'Decrypted text';
+   $('result').value='';setStatus('');
+ }
+ async function deriveKey(password,salt){
+   const material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ }
+ async function process(){
+   const input=$('source').value, password=$('password').value;
+   if(!input.trim()){setStatus('আগে লেখা দিন।','err');return}
+   if(!password){setStatus('একটি পাসওয়ার্ড দিন।','err');return}
+   if(!window.crypto?.subtle){setStatus('আপনার ব্রাউজারে নিরাপদ Crypto API নেই। আধুনিক HTTPS ব্রাউজার ব্যবহার করুন।','err');return}
+   $('go').disabled=true;setStatus(mode==='encrypt'?'Encrypt করা হচ্ছে...':'Decrypt করা হচ্ছে...');
+   try{
+     if(mode==='encrypt'){
+       const salt=crypto.getRandomValues(new Uint8Array(16));
+       const iv=crypto.getRandomValues(new Uint8Array(12));
+       const key=await deriveKey(password,salt);
+       const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(input));
+       const payload={v:1,alg:'AES-256-GCM',kdf:'PBKDF2-SHA256',i:250000,s:b64(salt),n:b64(iv),d:b64(cipher)};
+       $('result').value='TEXTLOCK1:'+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+       setStatus('সফলভাবে Encrypt হয়েছে।','ok');
+     }else{
+       if(!input.startsWith('TEXTLOCK1:'))throw new Error('ফরম্যাট সঠিক নয়। TextLock-এর Encrypted text দিন।');
+       const payload=JSON.parse(decodeURIComponent(escape(atob(input.slice(10)))));
+       if(payload.v!==1||payload.alg!=='AES-256-GCM')throw new Error('এই ফরম্যাট সমর্থিত নয়।');
+       const key=await deriveKey(password,unb64(payload.s));
+       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(payload.n)},key,unb64(payload.d));
+       $('result').value=dec.decode(plain);
+       setStatus('সফলভাবে Decrypt হয়েছে।','ok');
+     }
+   }catch(e){$('result').value='';setStatus(mode==='decrypt'?'Decrypt করা যায়নি—পাসওয়ার্ড ভুল অথবা ডেটা পরিবর্তিত/ক্ষতিগ্রস্ত।':(e.message||'কাজটি সম্পন্ন করা যায়নি।'),'err')}
+   finally{$('go').disabled=false}
+ }
+ $('encTab').onclick=()=>switchMode('encrypt');$('decTab').onclick=()=>switchMode('decrypt');
+ $('go').onclick=process;
+ $('togglePass').onclick=()=>{$('showPass').checked=!$('showPass').checked;$('password').type=$('showPass').checked?'text':'password'};
+ $('showPass').onchange=()=>$('password').type=$('showPass').checked?'text':'password';
+ $('clear').onclick=()=>{$('source').value='';$('result').value='';$('password').value='';setStatus('')};
+ $('copy').onclick=async()=>{if(!$('result').value){setStatus('কপি করার মতো ফলাফল নেই।','err');return}try{await navigator.clipboard.writeText($('result').value);setStatus('ফলাফল কপি হয়েছে।','ok')}catch{setStatus('কপি করা যায়নি—ফলাফল নির্বাচন করে কপি করুন।','err')}};
+ $('download').onclick=()=>{if(!$('result').value){setStatus('ডাউনলোড করার মতো ফলাফল নেই।','err');return}const blob=new Blob([$('result').value],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=mode==='encrypt'?'encrypted-text.txt':'decrypted-text.txt';a.click();URL.revokeObjectURL(a.href)};
+})();
+</script>
+</body>
+</html>
